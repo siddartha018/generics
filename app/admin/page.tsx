@@ -356,33 +356,31 @@ export default function AdminDashboard() {
               <tbody className="bg-white divide-y divide-gray-200">
                 {medicines.map((medicine) => (
                   <tr key={medicine.id}>
-                    <td className="px-6 py-4 whitespace-nowrap text-gray-900">
+                    <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
                       {medicine.brandName}
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-gray-900">
-                      {medicine.genericName || '-'}
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                      {medicine.genericName || 'N/A'}
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-gray-900">
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                       {medicine.manufacturer}
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-gray-900">
-                      {medicine.doctor.user.profile?.fullName || 'No Name'}
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                      {medicine.doctor.user.profile?.fullName || 'Unknown'}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
-                      {medicine.isVerified ? (
-                        <span className="px-2 py-1 text-xs font-semibold text-green-800 bg-green-100 rounded-full">
-                          Verified
-                        </span>
-                      ) : (
-                        <span className="px-2 py-1 text-xs font-semibold text-yellow-800 bg-yellow-100 rounded-full">
-                          Pending
-                        </span>
-                      )}
+                      <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${
+                        medicine.isVerified
+                          ? 'bg-green-100 text-green-800'
+                          : 'bg-yellow-100 text-yellow-800'
+                      }`}>
+                        {medicine.isVerified ? 'Verified' : 'Pending'}
+                      </span>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                       <button
                         onClick={() => handleDeleteMedicine(medicine.id)}
-                        className="text-red-600 hover:text-red-900 font-medium"
+                        className="text-red-600 hover:text-red-900"
                       >
                         Delete
                       </button>

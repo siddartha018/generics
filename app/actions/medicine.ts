@@ -99,7 +99,34 @@ export async function createMedicine(formData: FormData) {
           content: [
             {
               type: "text",
-              text: "Extract medicine information from this image. Return a JSON object with the following fields: medicine_name, brand_name, generic_name, manufacturer, composition (array of objects with ingredient and strength), form, pack_size, usage, indications (array), contraindications (array), warnings (array), storage_instructions, expiry_date, mrp, imprint_code, image_quality_score. If any field cannot be determined, set it to null. Return ONLY the JSON object, without any markdown formatting or additional text."
+              text: `Extract medicine information from this image. Return a JSON object with the following fields:
+- medicine_name: The name of the medicine
+- brand_name: The brand name of the medicine
+- generic_name: The generic name if available
+- manufacturer: The manufacturer's name
+- composition: Array of objects with ingredient and strength
+- form: Tablet, Capsule, Syrup, Injection, etc.
+- pack_size: Number of units in the pack
+- usage: How to use the medicine
+- indications: Array of medical conditions it treats
+- contraindications: Array of conditions where it shouldn't be used
+- warnings: Array of important warnings
+- storage_instructions: How to store the medicine
+- expiry_date: Expiry date in YYYY-MM-DD format
+- mrp: Maximum Retail Price in INR (₹)
+- imprint_code: Any code or marking on the tablet/capsule
+- image_quality_score: Score from 0-1 indicating image quality
+
+For price (mrp):
+1. First try to find it in the image
+2. If not found, estimate based on:
+   - Medicine type (generic/branded)
+   - Form (tablet/capsule/syrup)
+   - Pack size
+   - Manufacturer reputation
+   - Market average for similar medicines
+
+Return ONLY the JSON object, without any markdown formatting or additional text.`
             },
             {
               type: "image_url",
@@ -122,6 +149,31 @@ export async function createMedicine(formData: FormData) {
     // Clean the response to ensure it's valid JSON
     const cleanContent = content.replace(/```json\n?|\n?```/g, '').trim();
     const extractedData = JSON.parse(cleanContent);
+
+    // If price is not found in the image, use OpenAI to estimate it
+//     if (!extractedData.mrp) {
+//       const priceEstimateResponse = await openai.chat.completions.create({
+//         model: "gpt-4",
+//         messages: [
+//           {
+//             role: "user",
+//             content: `Estimate the price (MRP) for this medicine in INR (₹):
+// - Brand Name: ${extractedData.brand_name}
+// - Generic Name: ${extractedData.generic_name || 'Not specified'}
+// - Form: ${extractedData.form}
+// - Pack Size: ${extractedData.pack_size}
+// - Manufacturer: ${extractedData.manufacturer}
+// - Type: ${formData.get('isGeneric') === 'true' ? 'Generic' : 'Branded'}
+
+// Return ONLY the estimated price as a number without any currency symbol or additional text.`
+//           }
+//         ],
+//         max_tokens: 50
+//       });
+
+//       const estimatedPrice = parseFloat(priceEstimateResponse.choices[0].message.content?.trim() || '0');
+//       extractedData.mrp = estimatedPrice;
+//     }
 
     // Upload medicine image
     const timestamp = Date.now();
@@ -163,6 +215,11 @@ export async function createMedicine(formData: FormData) {
     }
 
     // Create medicine record using Prisma
+    const mrp = parseFloat(extractedData.mrp?.toString().replace('₹', '') || '0');
+    // Calculate price range (minPrice is 80% of MRP, maxPrice is 120% of MRP)
+    const minPrice = Math.round(mrp * 0.8);
+    const maxPrice = Math.round(mrp * 1.2);
+
     const medicine = await prisma.medicine.create({
       data: {
         brandName: extractedData.brand_name || '',
@@ -170,20 +227,20 @@ export async function createMedicine(formData: FormData) {
         manufacturer: extractedData.manufacturer || '',
         activeIngredients: extractedData.composition?.map((c: { ingredient: string; strength: string }) => `${c.ingredient} ${c.strength}`) || [],
         dosage: extractedData.form || '',
-        minPrice: parseFloat(extractedData.mrp?.replace('₹', '') || '0'),
-        maxPrice: parseFloat(extractedData.mrp?.replace('₹', '') || '0'),
+        minPrice,
+        maxPrice,
         imageUrl,
         isGeneric: formData.get('isGeneric') === 'true',
         bioequivalence: formData.get('bioequivalence') === 'true' ? true : formData.get('bioequivalence') === 'false' ? false : null,
         form: extractedData.form || null,
-        packSize: extractedData.pack_size || null,
+        packSize: extractedData.pack_size ? extractedData.pack_size.toString() : null,
         usage: extractedData.usage || null,
         indications: extractedData.indications || [],
         contraindications: extractedData.contraindications || [],
         warnings: extractedData.warnings || [],
         storageInstructions: extractedData.storage_instructions || null,
         expiryDate: extractedData.expiry_date ? new Date(extractedData.expiry_date) : null,
-        mrp: parseFloat(extractedData.mrp?.replace('₹', '') || '0'),
+        mrp,
         imprintCode: extractedData.imprint_code || null,
         imageQualityScore: extractedData.image_quality_score || null,
         composition: extractedData.composition || null,
